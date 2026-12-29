@@ -12,6 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { WebSocket } from "ws";
 import { planMousePath } from "@zen-mcp/shared";
+import { waitForPort } from "./lib/wait-port.mjs";
 
 const from = { x: 10, y: 50 }, to = { x: 510, y: 50 };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -109,6 +110,7 @@ test("move_mouse routes exactly one target over MCP and the daemon", { timeout: 
     token = await readFile(tokenFile, "utf8").catch(() => "");
   }
   assert.ok(token);
+  await waitForPort(port);
   ws = new WebSocket(`ws://127.0.0.1:${port}`);
   await once(ws, "open");
   ws.send(JSON.stringify({ type: "hello", protocolVersion: 1, role: "extension", token: token.trim() }));

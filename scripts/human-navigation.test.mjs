@@ -13,6 +13,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { WebSocket } from "ws";
 import { planNavPause } from "@zen-mcp/shared";
 import { SessionNavTracker } from "../server/dist/nav-session.js";
+import { waitForPort } from "./lib/wait-port.mjs";
 
 test("navigation pauses are repeatable, varied and clamped", () => {
   const values = new Set();
@@ -103,6 +104,7 @@ test("navigation tools over MCP and the daemon", { timeout: 20000 }, async t => 
     token = await readFile(tokenFile, "utf8").catch(() => "");
   }
   assert.ok(token);
+  await waitForPort(port);
   ws = new WebSocket(`ws://127.0.0.1:${port}`);
   await once(ws, "open");
   ws.send(JSON.stringify({ type: "hello", protocolVersion: 1, role: "extension", token: token.trim() }));

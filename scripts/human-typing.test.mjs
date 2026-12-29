@@ -12,6 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { WebSocket } from "ws";
 import { applyTypingActions, planTypingSequence, QWERTY_NEIGHBORS, splitTypingChunks } from "@zen-mcp/shared";
+import { waitForPort } from "./lib/wait-port.mjs";
 
 test("typing round-trips across seeds, including delayed corrections and Unicode", () => {
   let typos = 0, doubles = 0;
@@ -118,6 +119,7 @@ test("typing routes synthetic and trusted input over MCP and the daemon", { time
     token = await readFile(tokenFile, "utf8").catch(() => "");
   }
   assert.ok(token);
+  await waitForPort(port);
   for (let attempt = 0; ; attempt++) {
     ws = new WebSocket(`ws://127.0.0.1:${port}`);
     try {

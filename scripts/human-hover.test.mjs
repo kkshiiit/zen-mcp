@@ -12,6 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { WebSocket } from "ws";
 import { planHoverDwell, planHoverDrift } from "@zen-mcp/shared";
+import { waitForPort } from "./lib/wait-port.mjs";
 
 test("dwell and drift are seeded, bounded and preserve all wait time", () => {
   const anchor = { x: 10, y: 18 };
@@ -101,6 +102,7 @@ test("hovers and peeks route synthetic and trusted input over MCP and the daemon
     token = await readFile(tokenFile, "utf8").catch(() => "");
   }
   assert.ok(token);
+  await waitForPort(port);
   ws = new WebSocket(`ws://127.0.0.1:${port}`);
   await once(ws, "open");
   ws.send(JSON.stringify({ type: "hello", protocolVersion: 1, role: "extension", token: token.trim() }));

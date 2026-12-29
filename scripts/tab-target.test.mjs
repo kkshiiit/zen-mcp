@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocket } from "ws";
 
 import { NavContext } from "../server/dist/nav-memory.js";
+import { waitForPort } from "./lib/wait-port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -227,6 +228,7 @@ before(async () => {
     token = await readFile(tokenPath, "utf8").then((t) => t.trim()).catch(() => "");
   }
   assert.ok(token, "daemon never wrote an auth token");
+  await waitForPort(PORT);
 
   ext = new StubExtension(`ws://127.0.0.1:${PORT}`, token);
   await ext.connect();

@@ -24,6 +24,7 @@ import {
   reloadRouteTable,
   unmatchedConsoleClaim,
 } from "../server/dist/routes.js";
+import { waitForPort } from "./lib/wait-port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -324,6 +325,7 @@ before(async () => {
     token = await readFile(tokenPath, "utf8").then((t) => t.trim()).catch(() => "");
   }
   assert.ok(token, "daemon never wrote an auth token");
+  await waitForPort(PORT);
 
   // The daemon writes its token file before the WebSocket port is listening, so a connect
   // immediately after the token appears can be refused. Retry rather than fail the suite.

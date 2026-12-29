@@ -14,6 +14,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { WebSocket } from "ws";
+import { waitForPort } from "./lib/wait-port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -204,6 +205,7 @@ before(async () => {
     token = await readFile(tokenPath, "utf8").then((t) => t.trim()).catch(() => "");
   }
   assert.ok(token, "daemon never wrote an auth token");
+  await waitForPort(PORT);
   ext = new StubExtension(`ws://127.0.0.1:${PORT}`, token);
   await ext.connect();
   server = spawn("node", [resolve(root, "server/dist/index.js"), "--port", String(PORT), "--token-file", tokenPath, "--container", "Personal"], {
