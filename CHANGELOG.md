@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (Windows fork)
+## Windows fork 1.0.1 (2026-12-29, installer only; the extension stays at 0.0.33)
 
 - `sign-extension.cmd` checks the shape of each pasted key and asks again, saying what is wrong. A
   secret pasted twice or cut short used to reach Mozilla and come back as a bare `401`.
