@@ -24,7 +24,23 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 const HELLO_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const EXTENSION_RECONNECT_GRACE_MS = 3_000;
+// The extension's reconnect backoff tops out at 10 s, so right after the daemon starts (often
+// because a session just launched it) a call waits for it instead of failing.
+const STARTUP_GRACE_MS = 15_000;
 const QUEUE_SWEEP_INTERVAL_MS = 250;
+const EXTENSION_MISSING =
+  "extension not connected: is Zen open? If it is, open about:addons > Zen Extension MCP Bridge > Preferences and check the status there";
+// Largest legitimate message is a full-page screenshot as base64.
+const MAX_PAYLOAD_BYTES = 64 * 1024 * 1024;
+const MAX_HELLO_CHARS = 4 * 1024;
+
+/**
+ * A browser always sends Origin on a WebSocket, so a web page can never omit it. MCP servers
+ * send none, the extension sends moz-extension://. Everything else is a page probing the port.
+ */
+function originAllowed(origin: string | undefined): boolean {
+  return origin === undefined || origin.startsWith("moz-extension://");
+}
 
 interface CliOptions {
   port: number;
@@ -98,6 +114,8 @@ class Daemon {
   private heartbeat: NodeJS.Timeout | null = null;
   private queueSweep: NodeJS.Timeout | null = null;
   private navMemoryTick: NodeJS.Timeout | null = null;
+  // How long a call may wait for the extension's first connection; 0 once it has connected.
+  private startupGraceUntil = Date.now() + STARTUP_GRACE_MS;
   readonly serverId = randomUUID();
 
   constructor(
@@ -107,7 +125,16 @@ class Daemon {
 
   start(host: string, port: number): Promise<void> {
     return new Promise((resolve, reject) => {
-      const wss = new WebSocketServer({ host, port });
+      const wss = new WebSocketServer({
+        host,
+        port,
+        maxPayload: MAX_PAYLOAD_BYTES,
+        verifyClient: ({ origin }: { origin?: string }) => {
+          const ok = originAllowed(origin);
+          if (!ok) log.warn("rejected web origin", { origin });
+          return ok;
+        },
+      });
       wss.once("listening", () => {
         log.info("daemon listening", { host, port, serverId: this.serverId });
         resolve();
@@ -152,6 +179,10 @@ class Daemon {
   }
 
   private onMessage(conn: Connection, raw: string): void {
+    if (!conn.authenticated && raw.length > MAX_HELLO_CHARS) {
+      conn.ws.close(1009, "hello too large");
+      return;
+    }
     let msg: WireMessage;
     try {
       msg = decode(raw);
@@ -222,6 +253,7 @@ class Daemon {
         this.failPendingForExtension();
       }
       this.extension = conn;
+      this.startupGraceUntil = 0;
       this.flushQueuedRequests();
     } else {
       this.clients.set(conn.id, conn);
@@ -255,7 +287,7 @@ class Daemon {
       this.queuedForExtension.push({
         clientId: conn.id,
         msg,
-        deadline: Date.now() + EXTENSION_RECONNECT_GRACE_MS,
+        deadline: Math.max(Date.now() + EXTENSION_RECONNECT_GRACE_MS, this.startupGraceUntil),
       });
       return;
     }
@@ -282,7 +314,7 @@ class Daemon {
     if (!this.extension) {
       this.respond(conn, msg.id, undefined, {
         code: ErrorCode.ExtensionNotConnected,
-        message: "extension not connected",
+        message: EXTENSION_MISSING,
       });
       return;
     }
@@ -316,7 +348,7 @@ class Daemon {
       if (item.deadline <= now) {
         this.respond(client, item.msg.id, undefined, {
           code: ErrorCode.ExtensionNotConnected,
-          message: "extension not connected",
+          message: EXTENSION_MISSING,
         });
         continue;
       }
@@ -334,7 +366,7 @@ class Daemon {
       if (item.deadline <= now) {
         this.respond(client, item.msg.id, undefined, {
           code: ErrorCode.ExtensionNotConnected,
-          message: "extension not connected",
+          message: EXTENSION_MISSING,
         });
       } else {
         remaining.push(item);

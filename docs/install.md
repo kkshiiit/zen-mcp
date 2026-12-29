@@ -4,8 +4,9 @@ The full setup reference. The [README quickstart](../README.md#quickstart) is th
 
 ## Requirements
 
-- Node 20+
+- Node 22+
 - Zen browser (Firefox 115+ derivative) — works in stock Firefox too
+- Windows: use the installer instead, see [windows.md](windows.md)
 - An [AMO](https://addons.mozilla.org) account (free) for signing the extension
 - Optional: Claude Code CLI subscription auth for background navigation-note distillation
 - Optional: Ollama with `nomic-embed-text` for semantic deduplication and playbook search
@@ -42,7 +43,7 @@ export AMO_SECRET="..."
 npm run extension:sign
 ```
 
-`web-ext sign --channel=unlisted` uploads the bundle and Mozilla's automated signer returns a signed `.xpi` in `extension/web-ext-artifacts/`. Usually <60s. The `gecko.id` in `extension/src/manifest.json` (`zen-ext-mcp@cxrobx`) is per-developer — change it if you fork this so you don't collide.
+`web-ext sign --channel=unlisted` uploads the bundle and Mozilla's automated signer returns a signed `.xpi` in `extension/web-ext-artifacts/`. Usually <60s. The `gecko.id` in `extension/src/manifest.json` (`zen-ext-mcp@cxrobx`) belongs to the account that first signed it, so `npm run extension:sign` signs with an id of your own. It generates one the first time and keeps it in `~/.config/zen-mcp/extension-id`; pass `--id` to choose it. Reuse it so new versions update the installed one.
 
 ### 3. Install in Zen
 

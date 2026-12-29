@@ -1,6 +1,7 @@
 // evaluate_script appends a "wait and recheck" note when a login check finds an empty password
 // field (server/src/autofill-hint.ts). Zen's password manager fills late, so one empty look is not
 // evidence of no saved login (2026-12-02, a Google re-auth handed back to the user ~4 s too early).
+import "./lib/test-env.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {

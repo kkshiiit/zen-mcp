@@ -49,6 +49,13 @@ export function helperPath(): string {
 export function runHelper(args: string[], verify?: () => Promise<void>, actions?: TypingAction[]): Promise<Record<string, unknown>> {
   const bin = helperPath();
   if (!existsSync(bin)) {
+    if (process.platform !== "darwin") {
+      throw new ZenToolError(
+        "BAD_PERMS",
+        "trusted input (real mouse and keyboard events) exists only on macOS. Nothing was done.",
+        "Call the same tool without trusted. For a click that opens a new tab, open_url the link's href. A control that only accepts real input has to be operated by the user.",
+      );
+    }
     throw new ZenToolError(
       "BAD_PERMS",
       `trusted input helper not built (${bin})`,

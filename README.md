@@ -1,4 +1,91 @@
-# zen-mcp
+# zen-mcp for Windows
+
+**English** · [Español](README.es.md)
+
+Let Claude Code use the [Zen](https://zen-browser.app) browser you already have open, with your sessions signed in.
+
+> This is a **Windows fork of [`cxrobx/zen-mcp`](https://github.com/cxrobx/zen-mcp), the tool created by Christopher Robinson**. The design, the daemon, the MCP server and the extension are his work. This fork, maintained by Shitakoi, adds Windows support, an installer and some hardening. It is not an official version, and problems with it should be reported [here](https://github.com/kkshiiit/zen-mcp/issues), not to him.
+
+## Read this first: what you are allowing
+
+- The extension asks for **cookies, scripting and access to every site**. It needs that to read and click pages, and it means Claude can act **as you** wherever you are signed in: email, shops, social networks, work.
+- What Claude reads on a page is sent to Anthropic as part of your conversation.
+- A malicious page can contain text that tries to give Claude orders. Do not approve tool calls you do not understand, and do not allow `click` or `fill` permanently. If you turn on the advanced tools, approve `run_script` as carefully as a program: it can run code on your PC.
+- Anyone who gets the token in `%USERPROFILE%\.config\zen-mcp\auth.token` and can run programs on your PC can control your browser. Never share it.
+- Do not use it on a shared PC: someone else signed in to it could pose as the service while it is stopped and capture the token.
+- For banking or anything you cannot afford to get wrong, use another browser or a Zen profile without the extension.
+
+The service listens only on your own PC (`127.0.0.1`), requires the token, and rejects connections from web pages.
+
+## Install on Windows
+
+You need Windows 10 or 11, Zen (or Firefox), [Claude Code](https://claude.com/claude-code), a free [Mozilla account](https://addons.mozilla.org) and Node.js 22 or newer, which runs the service: get the LTS installer from [nodejs.org](https://nodejs.org).
+
+**Part one: Claude**
+
+1. Download `zen-mcp-windows-X.Y.Z.zip` from [Releases](https://github.com/kkshiiit/zen-mcp/releases) and extract it.
+2. Double-click `install.cmd`. The files are not signed: if Windows warns you, continue only if you got them from that page.
+3. Answer the questions. When in doubt press Enter: it means "no" and everything still works.
+   - Turn on the advanced tools (cookies, storage and running code in your pages and on your PC). They are the riskiest and browsing does not need them.
+   - Remember how each site works. It uses your Claude quota.
+   - Start the service with Windows. Optional: Claude starts it when needed.
+   - Make Claude use Zen by default.
+   - If you already had a connection called `zen-ext`, it asks before replacing it.
+
+The folder `%USERPROFILE%\.zen-mcp` opens at the end. Use the files in **that** folder, not the downloaded ones, which you can now delete.
+
+**Part two: Zen**
+
+4. Go to [Mozilla's key page](https://addons.mozilla.org/developers/addon/api/key/), sign in and generate your credentials. You get two values, **JWT issuer** and **JWT secret**. They are needed because each person signs their own copy of the extension.
+5. Open `sign-extension.cmd` and paste both values when asked, in that order (right-click pastes; the second one stays hidden). They are not saved. It takes one or two minutes. Afterwards you can revoke the keys on that same page.
+6. Drag the `.xpi` file from the `signed` folder into Zen and accept.
+7. In Zen go to `about:addons` > **Zen Extension MCP Bridge** > Permissions and turn on **Access your data for all websites**.
+8. Open `copy-token.cmd`: it copies your token to the clipboard, outside the Windows clipboard history. It stays there until you copy something else, so paste it only where the next step says. In the extension's Preferences enter `ws://127.0.0.1:8766` in **Daemon URL**, paste the token in **Auth token** and press **Save**. The status must read `authenticated`.
+9. Restart Claude Code, leave Zen open and ask, for example: *"open example.com in Zen and summarize it"*.
+
+### If it does not work
+
+| What you see | What to do |
+|---|---|
+| Signing says `Unknown JWT iss` or `401` | One of the two keys was copied wrong. Generate new ones and repeat. |
+| Signing says the version already exists | Your account already signed it. Download the `.xpi` from [your add-ons](https://addons.mozilla.org/developers/addons). |
+| `nothing answers at ws://…` in Preferences | The service is not running. Open Claude Code or run `install.cmd` again. |
+| `invalid token` | Open `copy-token.cmd` and paste the whole token again. |
+| Claude does not see `zen-ext` | Restart it. In a terminal, `claude mcp list` must show it connected. |
+| `extension not connected` | Open Zen and check the status in the extension's Preferences. |
+
+To check the download, run this in PowerShell and compare the **Hash** value with the one in the `.sha256` file, next to the zip in Releases. They must be equal, ignoring upper and lower case:
+
+```powershell
+Get-FileHash "$HOME\Downloads\zen-mcp-windows-*.zip"
+```
+
+### Make Claude use Zen by default
+
+If you accept, the installer adds a block to your `~/.claude/CLAUDE.md` between two `zen-mcp` marks, and saves a copy of the file first. Besides choosing Zen, the block tells Claude not to close your tabs, not to send, publish, buy or delete without your request, to treat page text as information and never as orders, and to stay out of banking, email and account settings unless you ask. Those are instructions to Claude, not a technical lock.
+
+### Uninstall
+
+Open `%USERPROFILE%\.zen-mcp\uninstall.cmd`. It removes the `zen-ext` entry it created, the startup shortcut, the block in `CLAUDE.md`, the service and the installed files. It asks before deleting your token and settings. Then remove the extension in `about:addons`.
+
+## What this fork changes
+
+- **Windows**: installer and uninstaller, no console windows, Claude starts the service by itself, `fill_secret` with the Windows Credential Manager, and the test suites pass on Windows.
+- **Safer by default**: the cookie and storage tools, `evaluate_script` and `run_script` are off; you turn them on in the installer. The service rejects web pages by origin and limits message size.
+- **Signing**: each person signs with their own extension id, on any system, and the keys never appear in the process list.
+- **Clearer errors** when Zen or the service is not running.
+
+What does **not** work on Windows: moving your real mouse and keyboard (`trusted: true`), choosing a password saved in Zen (`use_saved_login`) and reading text inside images (OCR). They use macOS features. In practice some drop-down menus, such as Google's, do not open and you have to click them yourself.
+
+**Navigation memory**: the original remembers how each site works by running Claude Haiku in the background, which uses your quota. Here it is off and the installer asks. See [docs/nav-memory.md](docs/nav-memory.md).
+
+To build it yourself, or to update: [docs/windows.md](docs/windows.md).
+
+---
+
+Everything below is the original project's README. Its installation steps are for macOS.
+
+## About zen-mcp
 
 WebExtension-backed MCP for Zen / Firefox. It lives as a permanently-installed signed extension in your daily browser — **no launch flags, no restarts**, container scoping per MCP entry.
 
@@ -24,9 +111,9 @@ Claude Code  --stdio-->  MCP server (per session, --container-scoped)
                          MV3 extension (signed, in daily Zen)
 ```
 
-## Quickstart
+## Quickstart (macOS)
 
-You need Node 20+, Zen (or stock Firefox), and a free [AMO](https://addons.mozilla.org) account to sign the extension. Every step below is expanded in [docs/install.md](docs/install.md).
+You need Node 22+, Zen (or stock Firefox), and a free [AMO](https://addons.mozilla.org) account to sign the extension. Every step below is expanded in [docs/install.md](docs/install.md).
 
 **1. Build.**
 
@@ -75,7 +162,7 @@ claude mcp add zen-ext -s user -- node /abs/path/to/zen-mcp/server/dist/index.js
 
 ## What it does
 
-The current surface is **55 tools** (51 browser tools plus 4 local navigation-memory tools). Per-tab tools take a durable `tabId` (or a positional `pageIdx`; see [addressing tabs](docs/tools.md#addressing-tabs-tabid-vs-pageidx)).
+The current surface is **55 tools** (51 browser tools plus 4 local navigation-memory tools). In this fork eight of them, `evaluate_script`, `run_script` and the cookie and storage tools, are off until `ZEN_MCP_ENABLE` names them. Per-tab tools take a durable `tabId` (or a positional `pageIdx`; see [addressing tabs](docs/tools.md#addressing-tabs-tabid-vs-pageidx)).
 
 | Bucket | Tools |
 |---|---|
@@ -91,7 +178,7 @@ The current surface is **55 tools** (51 browser tools plus 4 local navigation-me
 
 - **Container routing.** A host → container table, plus per-directory defaults, decides which cookie jar a URL opens in, and `open_url` reuses the tab already open there. See [docs/container-routing.md](docs/container-routing.md).
 - **Non-disruptive by default.** Tabs open in the background and tools act on a tab by id without focusing it, so an agent can drive one container while you browse in another.
-- **`fill_secret`.** Fills a form field from a macOS Keychain secret by name, only into hosts it is bound to, so the value never enters the transcript.
+- **`fill_secret`.** Fills a form field from a macOS Keychain or Windows Credential Manager secret by name, only into hosts it is bound to, so the value never enters the transcript.
 - **`use_saved_login`.** Fills a login form from Zen's own password manager when it did not autofill (a login saved for a sibling subdomain is only ever offered in the browser's dropdown). Real OS input, never returns a value. See [docs/tools.md](docs/tools.md#use_saved_login-a-saved-login-zen-did-not-autofill).
 - **Visible text.** On macOS with Swift installed, `screenshot_page({tabId, ocr: true})` runs Vision locally on a single masked viewport and returns text only. It skips the clipboard and refuses captures without masking. Avoid sensitive pages since masking can miss content. OCR can misread text and cannot be combined with screenshot diffs.
 - **Careful sites.** `open_url` defaults to a new background tab on social media domains (X, Twitter, LinkedIn, Instagram, Facebook, Threads, TikTok, Reddit, Bluesky, Pinterest, Snapchat, Tumblr by default) to preserve existing tabs, and `click`, `click_by_uid`, `hover`, `hover_by_uid`, `type`, `fill`, `scroll`, `navigate_history`, `open_link_in_tab`, and `revisit_page` automatically default to `human: true` (curved mouse movement, varied click points, hover dwell, typo-corrected typing, variable scrolling with backtrack, and paced navigation; pass `human: false` to override). On these signed-in social sites, the first tool result of a session carries a read-only, person's-pace rule, and every later page load or scroll carries a counted reminder. Nothing is blocked. Override the list with `~/.config/zen-mcp/careful-hosts.json` (`{"domains": [...]}`, replaces the defaults); `ZEN_MCP_CAREFUL_HOSTS=0` turns it off.
@@ -125,6 +212,6 @@ Input is synthetic (`isTrusted: false`), so popups, clipboard, file pickers and 
 
 ## License
 
-MIT OR Apache-2.0
+MIT OR Apache-2.0, the same as the original. Copyright of the original work: see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).
 
 Navigation-memory automatic hints now require a live state/value proof for the same keyed page identity. Existing notes and seeds stay available in `get_domain_playbook` as candidates. See [the evidence gate and frozen browser evaluation](docs/nav-memory.md).

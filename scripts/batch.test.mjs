@@ -3,6 +3,7 @@
 // batch-level tabId fills in for steps that name none, the first failure stops the rest (and
 // names what was skipped), continueOnError keeps going, and batch refuses unknown tools,
 // bad arguments and itself.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";

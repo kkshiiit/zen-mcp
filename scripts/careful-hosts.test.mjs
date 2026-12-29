@@ -4,6 +4,7 @@
 // the matching, the once-then-remind cadence, the config file's replace-not-merge meaning, the
 // fall-back on a malformed file, the off switch, and that the NavContext wrapper prepends it
 // even with nav memory disabled.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

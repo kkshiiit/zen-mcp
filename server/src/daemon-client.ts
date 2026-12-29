@@ -14,6 +14,7 @@ const HELLO_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 10_000;
+const LAUNCH_TIMEOUT_MS = 10_000;
 
 export class RpcError extends Error {
   constructor(
@@ -36,6 +37,8 @@ export interface DaemonClientOptions {
   url: string;
   token: string;
   containerScope?: string | null;
+  /** Called when nothing listens on the port, before retrying. Never from a background reconnect. */
+  launchDaemon?: () => void;
 }
 
 export class DaemonClient {
@@ -48,14 +51,33 @@ export class DaemonClient {
 
   constructor(private readonly opts: DaemonClientOptions) {}
 
-  async connect(): Promise<void> {
+  async connect(launch = true): Promise<void> {
     if (this.connected) return;
     if (this.connecting) return this.connecting;
-    this.connecting = this.openOnce();
+    this.connecting = launch && this.opts.launchDaemon ? this.openOrLaunch(this.opts.launchDaemon) : this.openOnce();
     try {
       await this.connecting;
     } finally {
       this.connecting = null;
+    }
+  }
+
+  private async openOrLaunch(launchDaemon: () => void): Promise<void> {
+    const refused = (err: unknown) => (err as NodeJS.ErrnoException).code === "ECONNREFUSED";
+    try {
+      return await this.openOnce();
+    } catch (err) {
+      if (!refused(err)) throw err;
+    }
+    launchDaemon();
+    const deadline = Date.now() + LAUNCH_TIMEOUT_MS;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 200));
+      try {
+        return await this.openOnce();
+      } catch (err) {
+        if (!refused(err) || Date.now() > deadline) throw err;
+      }
     }
   }
 
@@ -161,7 +183,7 @@ export class DaemonClient {
     this.reconnectAttempt += 1;
     setTimeout(() => {
       if (this.closed) return;
-      this.connect().catch(() => {
+      this.connect(false).catch(() => {
         // openOnce already logs; reconnect chain continues via onDisconnect
       });
     }, delay);

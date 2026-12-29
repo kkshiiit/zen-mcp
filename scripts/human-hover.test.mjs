@@ -1,3 +1,4 @@
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -153,7 +154,7 @@ esac
   client = new Client({ name: "hover-test", version: "1" });
   await client.connect(new StdioClientTransport({
     command: process.execPath, args: ["server/dist/index.js", ...args],
-    env: { ZEN_MCP_NAV_MEMORY: "0", ZEN_MCP_INPUT_HELPER: helper },
+    env: { NODE_OPTIONS: process.env.NODE_OPTIONS ?? "", ZEN_MCP_NAV_MEMORY: "0", ZEN_MCP_INPUT_HELPER: helper },
   }));
   const call = async (name, args = {}) => {
     const result = await client.callTool({ name, arguments: { tabId: 123,

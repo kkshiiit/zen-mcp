@@ -9,6 +9,7 @@
 // text and in an input value, and asserts that nothing but prefix + last 4 comes back.
 //
 // Fixture keys are assembled at runtime so no scanner mistakes this public file for a leak.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -23,7 +24,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const PORT = 18779;
 
-const { maskCredentials } = await import(resolve(root, "shared/dist/credential-redact.js"));
+const { maskCredentials } = await import("../shared/dist/credential-redact.js");
 
 const BODY62 = "51Pq7ZabCDefGHijKLmnOPqrSTuvWXyz0123456789AbCdEf9x4Q";
 const K = {

@@ -1,3 +1,4 @@
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -145,7 +146,7 @@ test("store permissions, ETL idempotency, and durable seed suppression", async (
     const service = new NavMemoryService(store, distiller, embedder);
     await service.init();
     assert.equal(store.noteCount(), 6);
-    assert.equal((await stat(join(dir, "notes.json"))).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal((await stat(join(dir, "notes.json"))).mode & 0o777, 0o600);
     await service.handleRequest({ connId: "c1", containerScope: "Personal" }, "navMemory.recordEvents", {
       events: [{ ts: Date.now(), tool: "fill", host: "example.com", path: "/form", ok: true, locator: "css:input[name=email]" }],
     });
@@ -507,7 +508,7 @@ test("corrupt stores are preserved with restrictive permissions", async () => {
     await store.init();
     const backup = (await readdir(dir)).find((name) => name.startsWith("notes.json.corrupt-"));
     assert.ok(backup);
-    assert.equal((await stat(join(dir, backup))).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal((await stat(join(dir, backup))).mode & 0o777, 0o600);
     await store.close();
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -682,7 +683,7 @@ test("verified feedback demotes and suppresses stale advice, counts each session
     const raw = await readFile(join(dir, 'notes.json'), 'utf8');
     assert.equal(raw.includes('secret@example.com'), false);
     assert.equal(raw.includes('private'), false);
-    assert.equal((await stat(join(dir, 'notes.json'))).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal((await stat(join(dir, 'notes.json'))).mode & 0o777, 0o600);
     await next.stop();
   } finally {
     await service.stop();

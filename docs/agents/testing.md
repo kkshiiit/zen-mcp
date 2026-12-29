@@ -2,6 +2,8 @@
 
 `*.test.mjs` files are offline suites (stub extension, no browser). Run them through their `npm run test:*` script, which builds first. `probe-*.mjs` files mostly drive live Zen; run them with `node scripts/<name>`. A script's header comment, where it has one, says what it asserts. Not every script is listed here.
 
+`npm test` runs them all. New suites that need a stub executable, or the opt-in tools, import `scripts/lib/test-env.mjs` first.
+
 Node 22 or newer, one suite at a time: see *Testing* in `CLAUDE.md`. If a shell picks up an older node, put a newer one first on `PATH`.
 
 ## No browser needed
@@ -9,6 +11,8 @@ Node 22 or newer, one suite at a time: see *Testing* in `CLAUDE.md`. If a shell 
 | Script | Covers |
 |---|---|
 | `scripts/smoke.mjs` | Daemon + mock extension + MCP server. Use it for protocol-level changes. |
+| `scripts/hardening.test.mjs` | Origin and size limits on the daemon port, opt-in tools, `--start-daemon`, per-person signing id, Windows credentials |
+| `scripts/windows-setup.test.mjs` | Install, reinstall and uninstall against a throwaway profile (Windows only) |
 | `npm run test:tab-target` | `tabId` reached by identity across spaces, closed tabs error, `pageIdx` stays guarded |
 | `npm run test:container-routes` | Host → container routing, `open_url` reuse, loud failures, `projects` |
 | `npm run test:fill-secret` | The value never reaches the transcript; unbound host, unknown name and Keychain miss attempt no fill |

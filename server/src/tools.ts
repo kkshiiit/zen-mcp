@@ -97,7 +97,7 @@ import { isSpaceMarkerUrl, spaceMarkerUrl } from "./space-marker.js";
 import {
   OPENS_TAB, SCRIPT_BLOCKED, SCRIPT_DEFAULT_TIMEOUT_MS, SCRIPT_DRAIN_MS, SCRIPT_MAX_CALLS, SCRIPT_MAX_CONCURRENT_RUNS,
   SCRIPT_MAX_OUTPUT, SCRIPT_MAX_TAB_OPENS, SCRIPT_MAX_TIMEOUT_MS, type ScriptRunContext,
-  maskValue, runScriptInWorker, scriptRun, toolValue, withValue,
+  linksCode, maskValue, runScriptInWorker, scriptRun, toolValue, withValue,
 } from "./scripting.js";
 import { type DiffCapture, decodePng, diffReport } from "./png-diff.js";
 
@@ -153,7 +153,9 @@ export function containerInstructions(scope: ScopeRef): string {
     "Every separate tool call is a full model turn, and those turns, not the browser, are what make browser work slow. Do the most per call:",
     "- Steps you can already name (open -> wait_for -> click -> fill -> get_page_text): send them as ONE batch call. A step that opens a tab becomes the tab for the steps after it.",
     "- Several pages to read: ONE read_urls call (background tabs, opened and closed for you).",
-    "- A loop, or a step that needs an earlier result (every link on a page, each row's detail page): ONE run_script call.",
+    ...(featureOff("script") ? [] : ["- A loop, or a step that needs an earlier result (every link on a page, each row's detail page): ONE run_script call."]),
+    ...(["evaluate", "cookies", "storage", "script"] as const).filter(featureOff).map((f) =>
+      `- ${f === "evaluate" ? "evaluate_script (and zen.eval) is" : f === "script" ? "run_script is" : `The ${f} tools are`} turned off. Only the user can turn that on, with ZEN_MCP_ENABLE=${f} on this MCP server; do not work around it.`),
   ].join("\n");
 }
 
@@ -392,9 +394,39 @@ function formatSnapshotTree(node: SnapshotNode | null, indent = 0): string {
  * (2026-11-22, docs/feature-benchmark.md) - agents never used it - so it is kept but hidden,
  * the way navigate_goal was.
  */
-const OFF_BY_DEFAULT = new Set(["screenshot_diff"]);
+const OFF_BY_DEFAULT = new Set(["screenshot_diff", "cookies", "storage", "evaluate", "script"]);
 
-export function featureOff(name: "screenshot_diff" | "network"): boolean {
+type Feature = "screenshot_diff" | "network" | "cookies" | "storage" | "evaluate" | "script";
+
+/**
+ * Tools that read or replace a login session, or run arbitrary code in a signed-in page. One
+ * injected instruction is enough to misuse them, so they are not registered (nor reachable from
+ * batch or run_script) until the user names the group in ZEN_MCP_ENABLE. run_script is here
+ * because node:vm is no security boundary: a script can reach Node, and with it this PC.
+ */
+const OPT_IN_TOOLS: ReadonlyMap<string, Feature> = new Map([
+  ["get_cookies", "cookies"],
+  ["set_cookies", "cookies"],
+  ["clear_cookies", "cookies"],
+  ["get_storage", "storage"],
+  ["set_storage", "storage"],
+  ["clear_storage", "storage"],
+  ["evaluate_script", "evaluate"],
+  ["run_script", "script"],
+]);
+
+function toolOff(name: string): boolean {
+  const feature = OPT_IN_TOOLS.get(name);
+  return feature !== undefined && featureOff(feature);
+}
+
+function unknownTool(name: string): string {
+  return toolOff(name)
+    ? `${name} is turned off. Only the user can turn it on, with ZEN_MCP_ENABLE=${OPT_IN_TOOLS.get(name)} on this MCP server`
+    : `unknown tool "${name}"`;
+}
+
+export function featureOff(name: Feature): boolean {
   const list = (v: string | undefined) => (v ?? "").split(",").map((s) => s.trim());
   if (list(process.env.ZEN_MCP_DISABLE).includes(name)) return true;
   return OFF_BY_DEFAULT.has(name) && !list(process.env.ZEN_MCP_ENABLE).includes(name);
@@ -930,9 +962,12 @@ export function registerTools(
   // Every tool's final (nav-captured, redacted) handler, by name, so `batch` runs a step exactly
   // as a direct call would: same validation, same nav capture, same redaction.
   const registry = new Map<string, BatchEntry>();
+  let evaluateEntry: BatchEntry | undefined; // for zen.links, which works with evaluate_script off
   const server = {
     registerTool(name: string, config: unknown, handler: (...args: any[]) => any): unknown {
       const wrapped = withRedaction(nav.wrap(name, handler));
+      if (name === "evaluate_script") evaluateEntry = batchEntry(config, wrapped);
+      if (toolOff(name)) return undefined;
       registry.set(name, batchEntry(config, wrapped));
       return (mcp.registerTool as any)(name, withRequiredFields(config), wrapped);
     },
@@ -940,6 +975,7 @@ export function registerTools(
   // The nav-memory tools stay out of nav capture, but not out of redaction.
   const plain = {
     registerTool(name: string, config: unknown, handler: (...args: any[]) => any): unknown {
+      if (toolOff(name)) return undefined;
       const wrapped = withRedaction(handler);
       registry.set(name, batchEntry(config, wrapped));
       return (mcp.registerTool as any)(name, withRequiredFields(config), wrapped);
@@ -3774,8 +3810,14 @@ export function registerTools(
     }
     const blocked = SCRIPT_BLOCKED.get(tool);
     if (blocked) throw new Error(`${tool} is not available in run_script (${blocked}); call it directly`);
-    const entry = registry.get(tool);
-    if (!entry) throw new Error(`unknown tool "${tool}"`);
+    let entry = registry.get(tool);
+    if (tool === "__links") {
+      entry = evaluateEntry;
+      const { tabId, selector, contains } = args;
+      args = { ...(tabId !== undefined && { tabId }), code: linksCode(selector, contains) };
+      tool = "evaluate_script";
+    }
+    if (!entry) throw new Error(unknownTool(tool));
     const parsed = entry.schema.safeParse(args);
     if (!parsed.success) {
       throw new Error(`invalid arguments for ${tool}: ${parsed.error.issues.map((x) => `${x.path.join(".") || "(args)"}: ${x.message}`).join("; ")}`);
@@ -3887,7 +3929,7 @@ export async function runBatch(
       result = fail(
         new ZenToolError(
           "BAD_INPUT",
-          step.tool === "batch" ? "batch cannot contain batch" : `unknown tool "${step.tool}"`,
+          step.tool === "batch" ? "batch cannot contain batch" : unknownTool(step.tool),
           step.tool === "batch" ? "Put the steps in one list." : "Use a tool name exactly as this server lists it.",
         ),
       );

@@ -1,5 +1,7 @@
 # Development loop
 
+`npm test` builds and runs every offline suite in turn, on macOS and Windows.
+
 For non-prod iteration, skip AMO signing — load the extension as a temporary add-on via `web-ext run`:
 
 ```sh

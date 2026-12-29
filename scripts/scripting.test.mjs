@@ -4,6 +4,7 @@
 // and run_script runs loops through the real tool handlers, closes the tabs it opened (except
 // kept ones), refuses blocked tools, masks credentials in returned values, reports syntax errors
 // and stops a busy loop at its time limit.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";

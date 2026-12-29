@@ -8,6 +8,7 @@
 // here: the value never appears in any tool response (success OR error, even when the
 // extension echoes it back), an unbound host is an error and no fill is attempted, and a
 // malformed config is a loud failure that never reads as an empty one.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";

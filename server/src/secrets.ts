@@ -1,5 +1,5 @@
-// fill_secret support: resolve a NAMED secret from the macOS login Keychain and bind it to
-// the hosts it may be filled into. The whole point of the tool is that the secret VALUE
+// fill_secret support: resolve a NAMED secret from the macOS login Keychain (or the
+// Windows Credential Manager) and bind it to the hosts it may be filled into. The whole point of the tool is that the secret VALUE
 // never appears in the MCP transcript — only its name does — so nothing in this module may
 // put the value into an error message, a log line, or a returned string other than the
 // payload handed to the fill RPC.
@@ -132,26 +132,84 @@ export function requireSecretBinding(name: string, host: string): void {
   }
 }
 
+const WINDOWS_TARGET_PREFIX = "zen-mcp:";
+
+// Prints the credential as base64 so no console code page can alter it. The name arrives by
+// environment variable, never spliced into the script.
+const READ_WINDOWS_CREDENTIAL = `
+$ErrorActionPreference = 'Stop'
+Add-Type -Namespace ZenMcp -Name Cred -MemberDefinition @'
+[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern bool CredReadW(string target, int type, int flags, out IntPtr cred);
+[DllImport("advapi32.dll")] public static extern void CredFree(IntPtr cred);
+[StructLayout(LayoutKind.Sequential)]
+public struct Credential {
+  public int Flags; public int Type; public IntPtr TargetName; public IntPtr Comment; public long LastWritten;
+  public int BlobSize; public IntPtr Blob; public int Persist; public int AttributeCount;
+  public IntPtr Attributes; public IntPtr TargetAlias; public IntPtr UserName;
+}
+'@
+$p = [IntPtr]::Zero
+if (-not [ZenMcp.Cred]::CredReadW($env:ZEN_MCP_CRED_TARGET, 1, 0, [ref]$p)) { exit 3 }
+$c = [Runtime.InteropServices.Marshal]::PtrToStructure($p, [type][ZenMcp.Cred+Credential])
+$b = New-Object byte[] $c.BlobSize
+if ($c.BlobSize) { [Runtime.InteropServices.Marshal]::Copy($c.Blob, $b, 0, $c.BlobSize) }
+[ZenMcp.Cred]::CredFree($p)
+[Console]::Out.Write([Convert]::ToBase64String($b))
+`;
+
+interface SecretStore {
+  label: string;
+  storeHint: string;
+  file: string;
+  args: string[];
+  env?: NodeJS.ProcessEnv;
+  parse: (stdout: string) => string;
+}
+
+function secretStore(name: string): SecretStore {
+  const override = process.env.ZEN_MCP_SECRET_BIN;
+  if (process.platform === "win32" && !override) {
+    // PowerShell 7 puts its own modules first in PSModulePath, which breaks Add-Type in 5.1.
+    const { PSModulePath: _drop, ...env } = process.env;
+    return {
+      label: `Windows Credential Manager (${WINDOWS_TARGET_PREFIX}${name})`,
+      storeHint: `Store it first: cmdkey /generic:${WINDOWS_TARGET_PREFIX}${name} /user:zen-mcp /pass (it asks for the value).`,
+      file: join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+      args: ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(READ_WINDOWS_CREDENTIAL, "utf16le").toString("base64")],
+      env: { ...env, ZEN_MCP_CRED_TARGET: `${WINDOWS_TARGET_PREFIX}${name}` },
+      parse: (stdout) => Buffer.from(stdout, "base64").toString("utf16le"),
+    };
+  }
+  return {
+    label: `login Keychain (service ${KEYCHAIN_SERVICE})`,
+    storeHint: "Store it with the 'Save as secret' Alfred action (sk NAME) first.",
+    file: override ?? "security",
+    args: ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", name, "-w"],
+    parse: (stdout) => stdout.replace(/\n$/, ""),
+  };
+}
+
 /**
- * Resolve the secret VALUE from the login Keychain via `security`(1). Runs in this server
- * process, not through the Bash tool, so the value exists only in process memory and the
- * localhost daemon hop — never in the transcript. ZEN_MCP_SECRET_BIN overrides the binary
- * for tests.
+ * Resolve the secret VALUE from the login Keychain via `security`(1), or from the Windows
+ * Credential Manager. Runs in this server process, not through the Bash tool, so the value
+ * exists only in process memory and the localhost daemon hop, never in the transcript.
+ * ZEN_MCP_SECRET_BIN overrides the binary for tests.
  */
 export function resolveSecret(name: string): Promise<string> {
-  const bin = process.env.ZEN_MCP_SECRET_BIN ?? "security";
+  const store = secretStore(name);
   return new Promise((resolve, reject) => {
     execFile(
-      bin,
-      ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", name, "-w"],
-      { timeout: KEYCHAIN_TIMEOUT_MS, maxBuffer: 64 * 1024 },
+      store.file,
+      store.args,
+      { timeout: KEYCHAIN_TIMEOUT_MS, maxBuffer: 64 * 1024, windowsHide: true, ...(store.env && { env: store.env }) },
       (err, stdout) => {
         if (err) {
           if ((err as NodeJS.ErrnoException & { killed?: boolean }).killed) {
             reject(
               new ZenToolError(
                 "TIMEOUT",
-                `Keychain lookup for "${name}" timed out after ${KEYCHAIN_TIMEOUT_MS / 1000}s`,
+                `lookup of "${name}" in the ${store.label} timed out after ${KEYCHAIN_TIMEOUT_MS / 1000}s`,
                 "Nothing was filled. macOS may be showing a Keychain access dialog waiting for approval — check the screen, then retry.",
               ),
             );
@@ -160,19 +218,19 @@ export function resolveSecret(name: string): Promise<string> {
           reject(
             new ZenToolError(
               "NOT_FOUND",
-              `secret "${name}" not found in the login Keychain (service ${KEYCHAIN_SERVICE})`,
-              "Nothing was filled. Store it with the 'Save as secret' Alfred action (sk NAME) first. Never paste the value into the conversation.",
+              `secret "${name}" not found in the ${store.label}`,
+              `Nothing was filled. ${store.storeHint} Never paste the value into the conversation.`,
             ),
           );
           return;
         }
-        const value = stdout.replace(/\n$/, "");
+        const value = store.parse(stdout);
         if (!value) {
           reject(
             new ZenToolError(
               "NOT_FOUND",
               `secret "${name}" resolved to an empty value`,
-              "Nothing was filled. Re-store it with sk NAME.",
+              `Nothing was filled. ${store.storeHint}`,
             ),
           );
           return;

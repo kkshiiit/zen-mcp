@@ -20,9 +20,9 @@ Two MCP entries calling `new_page` simultaneously each open their own tab in the
 
 ## Auth + heartbeat
 
-- **Token**: shared secret, 32 bytes random hex, stored at `~/.config/zen-mcp/auth.token` (0600). First message on every connection must be a `hello` with the token within 5s. Constant-time compared via `crypto.timingSafeEqual`.
+- **Token**: shared secret, 32 bytes random hex, stored at `~/.config/zen-mcp/auth.token` (0600). First message on every connection must be a `hello` with the token within 5s. Constant-time compared via `crypto.timingSafeEqual`. Before that, a connection whose `Origin` is not `moz-extension://` is refused (web pages always send one, MCP servers send none), a first message over 4 KB closes the socket, and no message may exceed 64 MB.
 - **Heartbeat**: daemon sends WebSocket pings every 30s. If no pong, the connection is terminated and (for clients) eligible for replacement.
-- **Reconnect**: clients (server + extension) reconnect with exponential backoff capped at 10s. Resets to 0 on `welcome`.
+- **Reconnect**: clients (server + extension) reconnect with exponential backoff capped at 10s. Resets to 0 on `welcome`. With `--start-daemon`, an MCP server that finds nothing on the port starts the daemon detached.
 
 ## What the daemon owns
 

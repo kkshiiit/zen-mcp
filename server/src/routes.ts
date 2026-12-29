@@ -1,6 +1,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve as resolvePath, sep } from "node:path";
+import { isAbsolute, join, parse as parsePath, resolve as resolvePath, sep } from "node:path";
 
 // Host -> container routing. The table answers "which Firefox container owns this domain?"
 // so a URL lands in the same cookie jar no matter which zen-* MCP entry issued the call.
@@ -387,7 +387,7 @@ function resolveProjectDir(pattern: string, container: string): { dir: string; m
   const where = `"projects"."${container}"`;
   if (trimmed.length === 0) throw new Error(`${where} has an empty directory`);
   let abs: string;
-  if (trimmed === "~" || trimmed.startsWith("~/")) {
+  if (trimmed === "~" || trimmed.startsWith("~/") || trimmed.startsWith(`~${sep}`)) {
     abs = join(homedir(), trimmed.slice(1));
   } else if (isAbsolute(trimmed)) {
     abs = trimmed;
@@ -398,7 +398,7 @@ function resolveProjectDir(pattern: string, container: string): { dir: string; m
   const dir = canonicalDir(abs) ?? abs;
   // Every session sits under one of these, so a rule here would silently override
   // --container everywhere. The flag is the catch-all layer; keep it the only one.
-  if (dir === resolvePath(homedir()) || dir === canonicalDir(homedir()) || dir === sep) {
+  if (dir === resolvePath(homedir()) || dir === canonicalDir(homedir()) || dir === parsePath(dir).root) {
     throw new Error(`${where}: "${trimmed}" covers every session - use --container for a catch-all`);
   }
   return { dir, missing: canonicalDir(abs) === null };

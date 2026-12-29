@@ -9,6 +9,7 @@ export interface ServerOptions {
   port: number;
   tokenPath: string;
   container: string | null;
+  startDaemon: boolean;
 }
 
 function defaultTokenPath(): string {
@@ -24,6 +25,8 @@ export function parseArgs(argv: string[]): ServerOptions {
     : DEFAULT_DAEMON_PORT;
   let tokenPath = process.env.ZEN_MCP_TOKEN_FILE ?? defaultTokenPath();
   let container: string | null = process.env.ZEN_MCP_CONTAINER ?? null;
+
+  let startDaemon = false;
 
   const agentMode: AgentModePatch = {};
   const flags = new Map<string, "mode" | "scope" | "idleSeconds" | "onLocked">([
@@ -47,11 +50,13 @@ export function parseArgs(argv: string[]): ServerOptions {
       tokenPath = argv[++i] ?? tokenPath;
     } else if (arg === "--container" && argv[i + 1]) {
       container = argv[++i] ?? null;
+    } else if (arg === "--start-daemon") {
+      startDaemon = true;
     }
   }
 
   if (!Number.isFinite(port) || port <= 0 || port > 65535) {
     throw new Error(`invalid port: ${port}`);
   }
-  return { host, port, tokenPath, container, agentMode };
+  return { host, port, tokenPath, container, startDaemon, agentMode };
 }

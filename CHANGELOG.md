@@ -1,5 +1,29 @@
 # Changelog
 
+## Windows fork 1.0.0 (2026-12-29, server, daemon and extension 0.0.33)
+
+Changes made in `kkshiiit/zen-mcp`, starting from `cxrobx/zen-mcp` at `bb72b59`.
+
+- **Behavior change: `evaluate_script`, `run_script`, `*_cookies` and `*_storage` are off by
+  default.** Turn them on per group with `ZEN_MCP_ENABLE=evaluate,script,cookies,storage`. A
+  `run_script` script can escape `node:vm` and run code on the PC.
+- The daemon refuses connections from web pages by `Origin`, a first message over 4 KB and any
+  message over 64 MB. The token was already required; a page could still reach the handshake.
+- Windows installer, uninstaller and release zip (`windows/`, `docs/windows.md`).
+- The installer leaves navigation memory off unless the user accepts it, because it uses their quota.
+- `--start-daemon`: the MCP server starts the daemon when nothing listens on the port. Right after
+  the daemon starts, a call waits up to 15 s for the extension to reconnect.
+- `fill_secret` reads the Windows Credential Manager.
+- `extension:sign` runs on any system, signs with an id of your own and passes the AMO keys by
+  environment variable. They used to be visible in the process list. `web-ext` is pinned and no
+  longer a dependency.
+- A `projects` rule for a drive root (`C:\`) is refused like `/` was: it covers every session.
+- Trusted input on a system without it says so, instead of asking for a macOS build.
+- The extension's Preferences say when nothing answers at the daemon URL and keep the reason for a
+  refused connection. It declares the data it handles, which Mozilla requires of new extensions.
+- `npm test` runs every offline suite, and they pass on Windows. 13 of 29 did not.
+- Node 22 or newer. `ws` 8.23.4, MCP SDK 1.32.3.
+
 ## Two misleading errors now say what went wrong (2026-12-24, server and helper)
 
 - **"Result is non-structured-clonable data" on a click was an invalid selector.** Agents wrote

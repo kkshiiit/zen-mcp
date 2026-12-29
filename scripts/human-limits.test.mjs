@@ -1,5 +1,6 @@
 // Pins the two limits on human-mode input: trusted typing re-checks focus between chunks and
 // stops when it is lost, and a call planned past HUMAN_MAX_CALL_MS is refused before any input.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

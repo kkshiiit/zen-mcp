@@ -1,6 +1,6 @@
 {
   "name": "zen-mcp",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "private": true,
   "description": "WebExtension-backed MCP for Zen/Firefox: daemon + MCP server + MV3 extension talking over a localhost WebSocket.",
   "license": "MIT OR Apache-2.0",
@@ -53,7 +53,9 @@
     "eval:features": "npm run build:shared && npm run build:server && node scripts/feature-benchmark.mjs",
     "test:saved-login": "npm run build:shared && npm run build:server && node --test scripts/saved-login.test.mjs",
     "test:batch": "npm run build:shared && npm run build:daemon && npm run build:server && node --test scripts/batch.test.mjs",
-    "test:scripting": "npm run build:shared && npm run build:daemon && npm run build:server && node --test scripts/scripting.test.mjs"
+    "test:scripting": "npm run build:shared && npm run build:daemon && npm run build:server && node --test scripts/scripting.test.mjs",
+    "test": "npm run build && node scripts/run-tests.mjs",
+    "package:windows": "npm run build && node windows/package.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -62,6 +64,6 @@
     "zod-to-json-schema": "^3.25.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

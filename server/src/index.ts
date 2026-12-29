@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { AgentModeController, loadAgentModeConfig } from "./agent-mode.js";
 import { parseArgs } from "./cli.js";
 import { DaemonClient, RpcError } from "./daemon-client.js";
+import { launchDaemon } from "./launch-daemon.js";
 import { type ScopeRef, applySessionDefault, containerInstructions, registerTools } from "./tools.js";
 import { NavContext } from "./nav-memory.js";
 import { CarefulHosts } from "./careful-hosts.js";
@@ -19,7 +20,12 @@ function logStderr(msg: string, fields?: Record<string, unknown>): void {
 }
 
 function readToken(path: string): string {
-  return readFileSync(path, "utf8").trim();
+  try {
+    return readFileSync(path, "utf8").trim();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    throw new Error(`no auth token at ${path}. Start the daemon once to create it, then paste it in the extension's preferences.`);
+  }
 }
 
 function sleep(ms: number): Promise<void> {
@@ -61,6 +67,7 @@ async function main(): Promise<void> {
     url,
     token,
     containerScope: scope.requestedName ?? null,
+    ...(opts.startDaemon && { launchDaemon: () => launchDaemon(opts) }),
   });
   await connectWithRetry(daemon, url);
   logStderr("connected to daemon", { url, container: scope.requestedName ?? null });

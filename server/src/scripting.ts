@@ -102,6 +102,15 @@ export const SCRIPT_BLOCKED: ReadonlyMap<string, string> = new Map([
   ["run_script", "scripts cannot nest"],
 ]);
 
+/**
+ * Page code behind zen.links. Built here, not in the script's sandbox, so it keeps working while
+ * evaluate_script is off without giving a script a way to run code of its own.
+ */
+export function linksCode(selector: unknown, contains: unknown): string {
+  const pat = JSON.stringify(String(contains));
+  return `var out=[],seen={};var as=document.querySelectorAll(${JSON.stringify(String(selector))});for(var i=0;i<as.length;i++){var h=as[i].href;if(!h||seen[h])continue;if(${pat}&&h.indexOf(${pat})<0)continue;seen[h]=1;out.push(h);}return out;`;
+}
+
 /** Tools that open a tab and report it as { tabId, url, opened }. */
 export const OPENS_TAB: ReadonlySet<string> = new Set([
   "open_url",
@@ -211,7 +220,6 @@ globalThis.console = Object.freeze({
 });
 const __tab = (t) => (typeof t === "number" ? { tabId: t } : t && typeof t.tabId === "number" ? { tabId: t.tabId } : {});
 const __need = (v) => { if (v === undefined) throw new Error("no value"); return v; };
-const __LINKS = "var out=[],seen={};var as=document.querySelectorAll(SEL);for(var i=0;i<as.length;i++){var h=as[i].href;if(!h||seen[h])continue;if(PAT&&h.indexOf(PAT)<0)continue;seen[h]=1;out.push(h);}return out;";
 globalThis.zen = Object.freeze({
   /** Any allowed tool by name. Resolves to its value (or its text), rejects on a tool error. */
   call: (tool, args) => __call(tool, args || {}),
@@ -231,9 +239,7 @@ globalThis.zen = Object.freeze({
   read: (urls, opts) => __call("read_urls", Object.assign({}, opts || {}, { urls: Array.isArray(urls) ? urls : [urls] })),
   /** Absolute link URLs in a tab, optionally only those containing a substring. */
   links: (tab, contains, selector) =>
-    __call("evaluate_script", Object.assign(__tab(tab), {
-      code: __LINKS.split("SEL").join(JSON.stringify(selector || "a[href]")).split("PAT").join(JSON.stringify(contains || "")),
-    })),
+    __call("__links", Object.assign(__tab(tab), { selector: String(selector || "a[href]"), contains: String(contains || "") })),
   /** Run synchronous ES5 in the page (evaluate_script rules: no await). Resolves to its return value. */
   eval: (tab, code) => __call("evaluate_script", Object.assign(__tab(tab), { code })),
   click: (tab, selector, opts) => __call("click", Object.assign(__tab(tab), opts || {}, { selector })),

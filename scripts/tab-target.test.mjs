@@ -8,6 +8,7 @@
 // that has left the visible set is reached by IDENTITY (the tab still exists, in another
 // workspace, and every id-addressed RPC resolves it there), that a tabId that exists nowhere
 // FAILS instead of landing on an unrelated tab, and that pageIdx stays guarded.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";

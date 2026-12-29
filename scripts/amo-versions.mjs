@@ -7,14 +7,15 @@
 //
 // The unauthenticated endpoint that used to answer this now returns 401 for an UNLISTED
 // add-on ("Authentication credentials were not provided"), so this signs a short-lived
-// HS256 JWT from the same ~/.config/zen-mcp/.env credentials `extension/scripts/sign.sh`
+// HS256 JWT from the same ~/.config/zen-mcp/.env credentials `extension/scripts/sign.mjs`
 // uses. Nothing is uploaded and nothing is written.
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { extensionId } from "../extension/scripts/sign.mjs";
 
-const GECKO_ID = "zen-ext-mcp@cxrobx";
+const GECKO_ID = extensionId();
 
 function credentials() {
   let { AMO_KEY: key, AMO_SECRET: secret } = process.env;

@@ -15,6 +15,10 @@ git grep -nIiE -f ~/.config/publish-guard/client-names.txt -- .   # names live o
 
 A follow-up commit does not undo a leak; a pushed secret needs a history rewrite. Build fake keys in fixtures by string concatenation, or GitHub secret scanning blocks the push.
 
+## This fork
+
+`kkshiiit/zen-mcp` is a Windows fork of `cxrobx/zen-mcp`. Keep the credit to Christopher Robinson in both READMEs, and keep `README.md` and `README.es.md` in step. The macOS service, paths and release steps below are the original author's. Don't open issues or pull requests upstream unless the user asks.
+
 ## Read before you start
 
 | When you are | Read |
@@ -25,6 +29,7 @@ A follow-up commit does not undo a leak; a pushed secret needs a history rewrite
 | touching the snapshot, uids, selectors, clicks, fills, trusted input or `evaluate_script` | `docs/agents/page-actions.md` |
 | touching nav memory | `docs/nav-memory.md`, ending with *Rules for changing this code* |
 | touching or re-registering `navigate_goal` / `interactive_elements` | `docs/jev.md` |
+| touching `windows/`, `--start-daemon` or the opt-in tools | `docs/windows.md` |
 | stuck on an install or connection | `docs/troubleshooting.md` |
 
 ## How it fits together
@@ -51,7 +56,7 @@ Signing already works from the CLI. Run it before telling Chris it needs anythin
 
 1. Run `node scripts/amo-versions.mjs` (read-only) and set `version` in `extension/src/manifest.json` to the highest + 0.0.1. AMO rejects any version it has ever signed, even deleted ones, and the manifest can lag behind AMO.
 2. `npm run build:extension`
-3. `npm run extension:sign` uploads to AMO and takes 30-90 s. It reads `AMO_KEY` and `AMO_SECRET` from `~/.config/zen-mcp/.env`.
+3. `npm run extension:sign` uploads to AMO and takes 30-90 s. It signs a copy with the id in `~/.config/zen-mcp/extension-id` (the original author: put `zen-ext-mcp@cxrobx` there first). It reads `AMO_KEY` and `AMO_SECRET` from `~/.config/zen-mcp/.env`.
 4. `open -a "/Applications/Zen.app" extension/web-ext-artifacts/<file>.xpi`, then Allow and Add/Update in the banner on the active tab.
 5. Check the version in `about:addons`, because in-place upgrades sometimes silently do nothing. If it didn't change, use `⋯ → Remove` and repeat step 4. **Removal wipes the extension's storage**: the user must re-paste the daemon URL and token and turn "Access your data for all websites" back on. If `open -a` itself does nothing, see `docs/troubleshooting.md`.
 6. Run the live probes for what you changed. A build doesn't catch handler logic errors.
@@ -68,6 +73,7 @@ Signing already works from the CLI. Run it before telling Chris it needs anythin
 Each of these looks like something to simplify, and each has caused a real failure or guards against one. Details are in the docs above.
 
 **Secrets and page data**
+- `evaluate_script`, `run_script` (its `node:vm` is escapable) and the cookie and storage tools stay off until the user sets `ZEN_MCP_ENABLE`. The daemon accepts only connections with no `Origin` or a `moz-extension://` one. Don't widen either.
 - No tool returns a credential. The mask is applied in the `server.registerTool` / `plain.registerTool` wrappers in `server/src/tools.ts`, so register every tool through one of them, never `mcp.registerTool`. Also mask before any clip or budget split, because a cut key no longer matches. Masked output must never re-match a pattern, since the mask runs more than once.
 - `screenshot_page` masks the page before capturing and fails closed. Never change that to "capture anyway".
 - `fill_secret` errors and fills nothing on an unbound host, unknown name or malformed config, because the binding is the defense against a prompt-injected session filling a lookalike form. Don't add a fallback, subdomain inference or wider host matching. Keep every outgoing string, errors included, wrapped in `scrubSecretValue`. Never log the value or add a tool that returns one.

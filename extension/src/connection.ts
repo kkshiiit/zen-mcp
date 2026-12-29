@@ -122,8 +122,10 @@ export class DaemonConnection {
       return;
     }
     this.ws = ws;
+    let opened = false;
 
     ws.addEventListener("open", () => {
+      opened = true;
       const hello: WireMessage = {
         type: "hello",
         protocolVersion: PROTOCOL_VERSION,
@@ -142,7 +144,11 @@ export class DaemonConnection {
       const wasCurrent = this.ws === ws;
       if (!wasCurrent) return;
       this.ws = null;
-      this.setState({ status: "disconnected" });
+      if (!opened) {
+        this.setState({ status: "error", reason: `nothing answers at ${this.config.url}. Is the zen-mcp daemon running?` });
+      } else if (this.state.status !== "error") {
+        this.setState({ status: "disconnected" });
+      }
       if (!this.stopped) {
         console.log("[zen-ext-mcp] socket closed", event.code, event.reason);
         this.scheduleReconnect();

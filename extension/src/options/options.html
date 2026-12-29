@@ -19,10 +19,12 @@
 
       <section>
         <label for="token">Auth token</label>
-        <textarea id="token" rows="3" placeholder="paste contents of ~/.config/zen-mcp/auth.token"></textarea>
+        <textarea id="token" rows="3" placeholder="paste the contents of .config/zen-mcp/auth.token"></textarea>
         <p class="hint">
-          The daemon writes this file on first launch with mode 0600. Open it in a terminal:
-          <code>cat ~/.config/zen-mcp/auth.token</code>
+          The daemon creates it on first launch. Windows:
+          <code>type "%USERPROFILE%\.config\zen-mcp\auth.token"</code>. macOS and Linux:
+          <code>cat ~/.config/zen-mcp/auth.token</code>. Anyone holding this token can use your
+          signed-in browser: never share it.
         </p>
       </section>
 

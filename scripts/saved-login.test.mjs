@@ -2,6 +2,7 @@
 // lines, choosing a row, and refusing before anything moves. A login saved for a sibling
 // subdomain is offered only in that native dropdown, so an agent that never opened it handed a
 // login back as "no saved password" (2026-12-09). Pure + a fake helper; no browser, no daemon.
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -1,3 +1,4 @@
+import "./lib/test-env.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -79,7 +80,7 @@ console.log(JSON.stringify(args[0] === "front"
     command: process.execPath, args: ["server/dist/index.js", ...args],
     // Point agent mode at a file that doesn't exist, so the user's own ~/.config/zen-mcp/agent-mode.json
     // (auto_idle adds a front/idle read before each trusted action) can't change what this test sees.
-    env: { ZEN_MCP_NAV_MEMORY: "0", ZEN_MCP_INPUT_HELPER: helper, ZEN_MCP_CAREFUL_HOSTS_FILE: config,
+    env: { NODE_OPTIONS: process.env.NODE_OPTIONS ?? "", ZEN_MCP_NAV_MEMORY: "0", ZEN_MCP_INPUT_HELPER: helper, ZEN_MCP_CAREFUL_HOSTS_FILE: config,
       ZEN_MCP_AGENT_MODE_FILE: join(dir, "agent-mode.json") },
   }));
   async function scroll(options, error = false) {
