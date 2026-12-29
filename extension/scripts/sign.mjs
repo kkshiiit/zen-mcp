@@ -33,7 +33,8 @@ export function extensionId(explicit, file = join(configDir, "extension-id")) {
 
 /** Copy the built extension with this person's id, so the repository's manifest never changes. */
 export function stage(source, target, id) {
-  cpSync(source, target, { recursive: true });
+  // Node 22's native recursive copy garbles non-ASCII Windows paths; a filter selects the JS one.
+  cpSync(source, target, { recursive: true, filter: () => true });
   const file = join(target, "manifest.json");
   const manifest = JSON.parse(readFileSync(file, "utf8"));
   manifest.browser_specific_settings.gecko.id = id;

@@ -223,7 +223,8 @@ async function install(flags, ask) {
     for (const f of existsSync(installDir) ? readdirSync(installDir) : []) {
       if (f !== "signed") rmSync(join(installDir, f), { recursive: true, force: true });
     }
-    cpSync(here, installDir, { recursive: true });
+    // Node 22's native recursive copy garbles non-ASCII Windows paths; a filter selects the JS one.
+    cpSync(here, installDir, { recursive: true, filter: () => true });
   }
   say(`Archivos en ${installDir}`, `Files in ${installDir}`);
 

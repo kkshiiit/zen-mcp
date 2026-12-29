@@ -42,7 +42,8 @@ const notices = [...packages].sort().map((dir) => {
 });
 writeFileSync(join(stage, "THIRD-PARTY-LICENSES.txt"), notices.join("\n\n") + "\n");
 
-cpSync(join(root, "extension", "dist"), join(stage, "extension"), { recursive: true });
+// Node 22's native recursive copy garbles non-ASCII Windows paths; a filter selects the JS one.
+cpSync(join(root, "extension", "dist"), join(stage, "extension"), { recursive: true, filter: () => true });
 cpSync(join(root, "extension", "scripts", "sign.mjs"), join(stage, "sign.mjs"));
 for (const f of ["setup.mjs", "install.cmd", "uninstall.cmd", "sign-extension.cmd", "copy-token.cmd"]) cpSync(join(root, "windows", f), join(stage, f));
 for (const f of ["README.md", "README.es.md", "LICENSE-MIT", "LICENSE-APACHE"]) cpSync(join(root, f), join(stage, f));
