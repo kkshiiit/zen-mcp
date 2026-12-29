@@ -47,7 +47,7 @@ Al terminar se abre la carpeta `%USERPROFILE%\.zen-mcp`. Usá los archivos de **
 
 | Qué ves | Qué hacer |
 |---|---|
-| La firma dice `Unknown JWT iss` o `401` | Alguna de las dos claves está mal copiada. Generá otras y repetí. |
+| La firma dice `Unknown JWT iss` o `401` | Las dos claves no son del mismo par o están revocadas. Generá otras y usá los dos valores nuevos. |
 | La firma dice que la versión ya existe | Esa versión ya está firmada en tu cuenta. Bajá el `.xpi` desde [tus complementos](https://addons.mozilla.org/developers/addons). |
 | `nothing answers at ws://…` en las Preferencias | El servicio no está corriendo. Abrí Claude Code o ejecutá `install.cmd` otra vez. |
 | `invalid token` | Abrí `copy-token.cmd` y pegá el token de nuevo, completo. |

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (Windows fork)
+
+- `sign-extension.cmd` checks the shape of each pasted key and asks again, saying what is wrong. A
+  secret pasted twice or cut short used to reach Mozilla and come back as a bare `401`.
+
 ## Windows fork 1.0.0 (2026-12-29, server, daemon and extension 0.0.33)
 
 Changes made in `kkshiiit/zen-mcp`, starting from `cxrobx/zen-mcp` at `bb72b59`.

@@ -47,7 +47,7 @@ The folder `%USERPROFILE%\.zen-mcp` opens at the end. Use the files in **that** 
 
 | What you see | What to do |
 |---|---|
-| Signing says `Unknown JWT iss` or `401` | One of the two keys was copied wrong. Generate new ones and repeat. |
+| Signing says `Unknown JWT iss` or `401` | The two keys do not belong together, or were revoked. Generate new ones and use both new values. |
 | Signing says the version already exists | Your account already signed it. Download the `.xpi` from [your add-ons](https://addons.mozilla.org/developers/addons). |
 | `nothing answers at ws://…` in Preferences | The service is not running. Open Claude Code or run `install.cmd` again. |
 | `invalid token` | Open `copy-token.cmd` and paste the whole token again. |

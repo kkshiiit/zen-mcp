@@ -53,6 +53,19 @@ function envFileCredentials() {
   return out;
 }
 
+/**
+ * What is wrong with a pasted key, or "" when its shape is right. Never repeats the value.
+ * shortcut: assumes Mozilla's current key format; if it changes, AMO_KEY and AMO_SECRET skip this check.
+ */
+export function keyProblem(kind, value) {
+  if (kind === "issuer") {
+    return /^user:\d+:\d+$/.test(value) ? "" : "Eso no es el issuer: tiene la forma user:123:456 / Not the issuer: it looks like user:123:456";
+  }
+  if (/^[0-9a-f]{64}$/i.test(value)) return "";
+  if (value.startsWith("user:")) return "Pegaste el issuer otra vez; copiá el secret / That is the issuer again; copy the secret";
+  return `Llegaron ${value.length} caracteres; el secret tiene 64, solo 0-9 y a-f. Pegalo una sola vez / Got ${value.length} characters; the secret has 64, only 0-9 and a-f. Paste it once`;
+}
+
 async function credentials() {
   const file = envFileCredentials();
   let key = process.env.AMO_KEY || file.AMO_KEY;
@@ -67,12 +80,21 @@ async function credentials() {
       },
     });
     const rl = createInterface({ input: process.stdin, output, terminal: true });
-    key = (await rl.question("JWT issuer (user:...): ")).trim();
-    process.stdout.write("JWT secret (no se ve / hidden): ");
-    hidden = true;
-    secret = (await rl.question("")).trim();
+    const ask = async (kind, prompt) => {
+      for (;;) {
+        if (kind === "secret") process.stdout.write(prompt); // readline's own echo is muted
+        hidden = kind === "secret";
+        const value = (await rl.question(prompt)).trim();
+        if (hidden) console.log();
+        hidden = false;
+        const problem = keyProblem(kind, value);
+        if (!problem) return value;
+        console.log(problem);
+      }
+    };
+    key = await ask("issuer", "JWT issuer (user:...): ");
+    secret = await ask("secret", "JWT secret (no se ve / hidden): ");
     rl.close();
-    console.log();
   }
   if (!key || !secret) throw new Error("AMO_KEY and AMO_SECRET are not set (environment or ~/.config/zen-mcp/.env)");
   return { key, secret };

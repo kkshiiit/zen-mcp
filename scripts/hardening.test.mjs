@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocket } from "ws";
-import { extensionId, stage } from "../extension/scripts/sign.mjs";
+import { extensionId, keyProblem, stage } from "../extension/scripts/sign.mjs";
 import { resolveSecret } from "../server/dist/secrets.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -167,4 +167,15 @@ test("Windows: fill_secret reads the Credential Manager", { skip: process.platfo
   } finally {
     spawnSync("cmdkey", [`/delete:zen-mcp:${name}`]);
   }
+});
+
+test("the signer names a badly pasted key without repeating it", () => {
+  const secret = "0123456789abcdef".repeat(4);
+  assert.equal(keyProblem("issuer", "user:1:2"), "");
+  assert.equal(keyProblem("secret", secret), "");
+  assert.match(keyProblem("issuer", secret), /user:123:456/);
+  assert.match(keyProblem("secret", "user:1:2"), /issuer/);
+  assert.match(keyProblem("secret", ""), /Got 0 /);
+  assert.match(keyProblem("secret", secret + secret), /Got 128 /);
+  for (const bad of [secret + secret, secret.slice(1)]) assert.ok(!keyProblem("secret", bad).includes(bad));
 });
