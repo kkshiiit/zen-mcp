@@ -158,7 +158,8 @@ async function startDaemon(port) {
     if (await portBusy(port)) return "started";
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error(t(`el servicio no arrancó; mirá ${logPath}`, `the daemon did not start; see ${logPath}`));
+  const reason = readFileSync(logPath, "utf8").trim().split(/\r?\n/).slice(-5).join("\n");
+  throw new Error(`${t(`el servicio no arrancó; mirá ${logPath}`, `the daemon did not start; see ${logPath}`)}\n${reason}`);
 }
 
 /** Only processes running the daemon from our own folder. */
